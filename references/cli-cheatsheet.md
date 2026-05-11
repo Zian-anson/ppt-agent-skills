@@ -378,8 +378,10 @@ python3 SKILL_DIR/scripts/prompt_harness.py \
   --template SKILL_DIR/references/prompts/step4/tpl-page-html.md \
   --var PAGE_NUM=N \
   --var TOTAL_PAGES=TOTAL \
+  --var RENDER_MODE=RENDER_MODE \
   --var PLANNING_OUTPUT=OUTPUT_DIR/planning/planningN.json \
   --var SLIDE_OUTPUT=OUTPUT_DIR/slides/slide-N.html \
+  --var SVG_OUTPUT=OUTPUT_DIR/slides/slide-N.svg \
   --var IMAGES_DIR=OUTPUT_DIR/images \
   --var IMAGE_INVENTORY_PATH=OUTPUT_DIR/runtime/page-images-N.md \
   --var HTML_RESOLVE_PATH=OUTPUT_DIR/runtime/page-html-resolve-N.md \
@@ -425,11 +427,13 @@ python3 SKILL_DIR/scripts/prompt_harness.py \
   --template SKILL_DIR/references/prompts/step4/tpl-page-orchestrator.md \
   --var PAGE_NUM=N \
   --var TOTAL_PAGES=TOTAL \
+  --var RENDER_MODE=RENDER_MODE \
   --var PLANNING_PROMPT_PATH=OUTPUT_DIR/runtime/prompt-page-planning-N.md \
   --var HTML_PROMPT_PATH=OUTPUT_DIR/runtime/prompt-page-html-N.md \
   --var REVIEW_PROMPT_PATH=OUTPUT_DIR/runtime/prompt-page-review-N.md \
   --var PLANNING_OUTPUT=OUTPUT_DIR/planning/planningN.json \
   --var SLIDE_OUTPUT=OUTPUT_DIR/slides/slide-N.html \
+  --var SVG_OUTPUT=OUTPUT_DIR/slides/slide-N.svg \
   --var PNG_OUTPUT=OUTPUT_DIR/png/slide-N.png \
   --var SUBAGENT_LOG_PATH=OUTPUT_DIR/runtime/page-agent-N.log \
   --var SUBAGENT_NAME=PageAgent-N \
@@ -615,17 +619,25 @@ python3 -c "import os, glob; [os.remove(p) for p in ['OUTPUT_DIR/planning/planni
 # 1. 预览
 python3 SKILL_DIR/scripts/html_packager.py OUTPUT_DIR/slides -o OUTPUT_DIR/preview.html
 
-# 2. PNG 管线（与 SVG 并行）
+# 2. [RENDER_MODE=html] PNG 管线
 # --scale 3 → 输出 3840x2160 高清 PNG 供 PPT 使用（图审用 0.75 是为省 token，两者目的不同）
 python3 SKILL_DIR/scripts/html2png.py OUTPUT_DIR/slides -o OUTPUT_DIR/png --scale 3
 python3 SKILL_DIR/scripts/png2pptx.py OUTPUT_DIR/png -o OUTPUT_DIR/presentation-png.pptx
 
-# 3. SVG 管线（与 PNG 并行）
+# 3. [RENDER_MODE=svg] 原生 SVG→PPTX 管线
+# 每页 SVG 由 PageAgent 在 Stage 2 生成，输出到 OUTPUT_DIR/slides/slide-N.svg
+python3 SKILL_DIR/scripts/native_renderer.py OUTPUT_DIR/slides -o OUTPUT_DIR/presentation-native.pptx --format FORMAT
+
+# 4. [RENDER_MODE=html] 旧 SVG 管线（备选）
 python3 SKILL_DIR/scripts/html2svg.py OUTPUT_DIR/slides -o OUTPUT_DIR/svg
 python3 SKILL_DIR/scripts/svg2pptx.py OUTPUT_DIR/svg -o OUTPUT_DIR/presentation-svg.pptx --html-dir OUTPUT_DIR/slides
 
-# 4. 交付清单
+# 5. 交付清单
 # 主 agent 按以下 schema 写入 delivery-manifest.json
+
+# 可选：TTS 配音（在 PPTX 导出后执行）
+# python3 SKILL_DIR/scripts/native_renderer.py OUTPUT_DIR/slides -o OUTPUT_DIR/presentation-native.pptx --tts-voice zh-CN-XiaoxiaoNeural
+# 可用语音：zh-CN-XiaoxiaoNeural(女声), zh-CN-YunjianNeural(男声), en-US-JennyNeural
 ```
 
 **delivery-manifest.json 必填 schema**：

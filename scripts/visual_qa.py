@@ -440,12 +440,79 @@ def check_html_contracts(html_path: Path, planning_path: Path | None) -> list[di
     return results
 
 
-# ─────────────────────── 主逻辑 ───────────────────────
+def check_svg_validity(svg_path: Path, planning_path: Path | None = None) -> list[dict]:
+    """检查 SVG 文件的基本有效性。
+
+    检测项：
+    - 文件是否存在且非空
+    - XML 语法是否合法
+    - viewBox 是否存在
+    - 是否仅包含受支持的元素类型
+    """
+    results: list[dict] = []
+
+    if not svg_path.exists():
+        return [{"id": "SVG-01", "status": "FAIL", "msg": f"SVG 文件不存在: {svg_path}"}]
+
+    size = svg_path.stat().st_size
+    if size < 100:
+        return [{"id": "SVG-01", "status": "FAIL", "msg": f"SVG 仅 {size} bytes，疑似空文件"}]
+    results.append({"id": "SVG-01", "status": "PASS", "msg": f"SVG {size:,} bytes"})
+
+    try:
+        from xml.etree import ElementTree as ET
+        tree = ET.parse(str(svg_path))
+        root = tree.getroot()
+    except ET.ParseError as e:
+        return [{"id": "SVG-02", "status": "FAIL", "msg": f"SVG XML 解析失败: {e}"}]
+
+    SVG_NS = 'http://www.w3.org/2000/svg'
+    tag = root.tag
+    if 'svg' not in tag:
+        return [{"id": "SVG-02", "status": "FAIL", "msg": f"根元素不是 <svg>，而是 {tag}"}]
+
+    # 检查 viewBox
+    viewbox = root.get('viewBox')
+    if not viewbox:
+        results.append({"id": "SVG-03", "status": "FAIL", "msg": "缺少 viewBox 属性"})
+    else:
+        results.append({"id": "SVG-03", "status": "PASS", "msg": f"viewBox=\"{viewbox}\""})
+
+    # 统计元素类型
+    supported = {'rect', 'circle', 'ellipse', 'line', 'path', 'polygon', 'polyline',
+                 'text', 'image', 'g', 'defs', 'use', 'svg', 'linearGradient',
+                 'radialGradient', 'stop', 'filter', 'feDropShadow', 'clipPath',
+                 'desc', 'title', 'metadata', 'style'}
+    all_elements: dict[str, int] = {}
+    unsupported: set[str] = set()
+
+    for elem in root.iter():
+        local = elem.tag.split('}')[-1] if '}' in elem.tag else elem.tag
+        all_elements[local] = all_elements.get(local, 0) + 1
+        if local not in supported:
+            unsupported.add(local)
+
+    if unsupported:
+        results.append({"id": "SVG-04", "status": "WARN",
+                        "msg": f"检测到不受支持的 SVG 元素: {', '.join(sorted(unsupported))}（可能无法正确转换为 DrawingML）"})
+    else:
+        results.append({"id": "SVG-04", "status": "PASS", "msg": f"仅包含受支持的元素: {dict(sorted(all_elements.items()))}"})
+
+    # 检查文本元素不使用 tspan
+    tspans = len([e for e in root.iter() if 'tspan' in (e.tag.split('}')[-1] if '}' in e.tag else e.tag)])
+    if tspans > 0:
+        results.append({"id": "SVG-05", "status": "WARN",
+                        "msg": f"检测到 {tspans} 个 <tspan> 元素，建议用独立 <text> 替代"})
+    else:
+        results.append({"id": "SVG-05", "status": "PASS", "msg": "未使用 <tspan>"})
+
+    return results
 
 def run_checks(
     png_path: Path,
     planning_path: Path | None = None,
     html_path: Path | None = None,
+    svg_path: Path | None = None,
 ) -> list[dict]:
     """对单张 PNG 运行全部检测。"""
     results = []
@@ -474,6 +541,9 @@ def run_checks(
 
     if html_path:
         results.extend(check_html_contracts(html_path, planning_path))
+
+    if svg_path:
+        results.extend(check_svg_validity(svg_path, planning_path))
 
     return results
 
@@ -534,6 +604,8 @@ def main():
     planning_dir = None
     html_path = None
     html_dir = None
+    svg_path = None
+    svg_dir = None
     output_path = None
     args = sys.argv[2:]
     i = 0
@@ -549,6 +621,12 @@ def main():
             i += 2
         elif args[i] == "--html-dir" and i + 1 < len(args):
             html_dir = Path(args[i + 1]).resolve()
+            i += 2
+        elif args[i] == "--svg" and i + 1 < len(args):
+            svg_path = Path(args[i + 1]).resolve()
+            i += 2
+        elif args[i] == "--svg-dir" and i + 1 < len(args):
+            svg_dir = Path(args[i + 1]).resolve()
             i += 2
         elif args[i] == "--output" and i + 1 < len(args):
             output_path = Path(args[i + 1]).resolve()
@@ -586,8 +664,13 @@ def main():
             m = re.search(r"slide-(\d+)", png.stem)
             if m:
                 hh = html_dir / f"slide-{m.group(1)}.html"
+        ss = svg_path
+        if ss is None and svg_dir:
+            m = re.search(r"slide-(\d+)", png.stem)
+            if m:
+                ss = svg_dir / f"slide-{m.group(1)}.svg"
 
-        results = run_checks(png, pp, hh)
+        results = run_checks(png, pp, hh, ss)
         lines, f, w = build_report_lines(png.name, results)
         report_lines.extend(lines)
         print("\n".join(lines))

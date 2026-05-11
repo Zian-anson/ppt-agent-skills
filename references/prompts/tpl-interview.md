@@ -42,6 +42,7 @@
 - `success_criteria`: 用户评价标准
 - `subagent_model_strategy`: 继承主代理 / 指定更强模型 / 指定更快模型
 - `subagent_thinking_effort`: 低 / 中 / 高
+- `render_mode`: `html`（图片式 PPTX，兼容性好） / `svg`（原生可编辑 PPTX，每个元素可点选编辑）
 
 ### E. 人工审计与断点控制
 
@@ -69,6 +70,7 @@
 | `material_strategy` | `material_strategy` |
 | `subagent_model_strategy` | `subagent_model_strategy` |
 | `subagent_thinking_effort` | `subagent_thinking_effort` |
+| `render_mode` | `render_mode` |
 | `manual_audit_mode` | `manual_audit_mode` |
 | `manual_audit_scope` | `manual_audit_scope` |
 | `manual_audit_assets` | `manual_audit_assets` |

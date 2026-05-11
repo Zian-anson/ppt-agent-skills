@@ -38,7 +38,7 @@ description: 专业 PPT 演示文稿全流程 AI 生成助手。模拟顶级 PPT
 | P2B | SourceSynth | 用户资料降维整合 | source-brief.txt | 同上 |
 | P3 | Outline | 大纲构建（含内部自审闭环） | outline.txt | 同上，禁止介入 subagent 内部自审 |
 | P3.5 | Style | 全局风格锁定 | style.json | 同上 |
-| P4 | PageAgent-N（每页一个） | 页面规划 + HTML + 审查 | planningN.json, slide-N.html, slide-N.png | 同上，orchestrator 渐进式编排三阶段 |
+| P4 | PageAgent-N（每页一个） | 页面规划 + HTML + SVG + 审查 | planningN.json, slide-N.html, slide-N.svg, slide-N.png | 同上，orchestrator 渐进式编排三阶段 |
 
 **红线**：
 - 上表中每个 Step 的产物**只允许对应 subagent 生成**，主 agent 内联生产任何产物 = 合同违规
@@ -185,7 +185,8 @@ interview-qa.txt → requirements-interview.txt
   → search.txt + search-brief.txt（research）| source-brief.txt（非 research）
   → outline.txt → style.json
   → planning/planningN.json → slides/slide-N.html → png/slide-N.png
-  → preview.html → presentation-{png,svg}.pptx → delivery-manifest.json
+                               → slides/slide-N.svg（RENDER_MODE=svg 时额外生成）
+  → preview.html → presentation-{png,svg}.pptx | presentation-native.pptx → delivery-manifest.json
 ```
 
 运行时 prompt 落 `OUTPUT_DIR/runtime/prompt-*.md`。
@@ -242,8 +243,8 @@ P4.NN.07 关闭当前页 subagent
 （所有页并行推进）
 
 P5.01  生成 preview.html
-P5.02  PNG 导出 → presentation-png.pptx
-P5.03  SVG 导出 → presentation-svg.pptx
+P5.02  [RENDER_MODE=html] PNG 导出 → presentation-png.pptx
+P5.03  [RENDER_MODE=svg] 原生 SVG→PPTX 导出（python3 scripts/native_renderer.py slides/ -o presentation-native.pptx）
 P5.04  写入 delivery-manifest.json
 ```
 
@@ -307,7 +308,7 @@ P5.04  写入 delivery-manifest.json
 - **高效推进**：采访直接收集所需字段信息，不生成解释性分析与背景描述。
 - **默认执行方式**：优先按环境能力生成使用结构化采访 UI（`tpl-interview-structured-ui.md`），若不支持则用格式清晰且附带选项的文本问答（`tpl-interview-text-fallback.md`）。
 - **结构化输出约束**：通过提示向用户提供明确的备选项。最终收集的字段组合必须高度结构化、数据详实，能直接输出至 `requirements-interview.txt` 并 100% 被下游验证器（Gate）与子系统（Subagent）解析消费，无需推测与加工。
-- **必须覆盖但允许精简（如果已知）的维度**：场景、受众、核心传达目标、期望页数与密度、风格倾向、品牌规范、配图策略、资料使用范围，以及是否参与中间人工审计。
+- **必须覆盖但允许精简（如果已知）的维度**：场景、受众、核心传达目标、期望页数与密度、风格倾向、品牌规范、配图策略、资料使用范围、是否参与中间人工审计、**渲染模式（html=图片式PPTX / svg=原生可编辑PPTX）**。
 - **密度归一化约定（Step 0 就要定死）**：用户填写的 `page_density` 只表示整套 deck 的整体倾向，不等于每页固定密度。内部统一映射为 `density_bias`：
   - `少而精 -> relaxed`
   - `适中 -> balanced`
@@ -408,7 +409,8 @@ Step 4 只保留两种模式：
 
 ### 6.9 Step 5 交付
 
-双管线（PNG/SVG）并行；导出失败只回退导出，不回退内容生产。命令见 cheatsheet Step 5。
+双模式（html=图片式/svg=原生可编辑）导出；导出失败只回退导出，不回退内容生产。命令见 cheatsheet Step 5。
+可选配音：P5 后可用 `native_renderer.py --tts-voice zh-CN-XiaoxiaoNeural` 为 PPTX 添加 TTS 配音。
 
 ## 7. 重试与恢复
 
@@ -453,7 +455,7 @@ contract_validator.py requirements-interview ...             # P0/P1
 ```
 
 3. 从下一未完成 step 继续；前序 Gate 失败则回退重做
-4. Step 4：读 `outline.txt` 确认总页数 → 侦查所有页三件套 + `planning_validator` + `visual_qa` → 并行重跑失败页；自动项通过后，主 agent 仍需重新看图确认（旧 session 全部失效）
+4. Step 4：读 `outline.txt` 确认总页数 → 侦查所有页四件套（planningN.json + slide-N.html + slide-N.svg(可选) + slide-N.png） + `planning_validator` + `visual_qa` → 并行重跑失败页；自动项通过后，主 agent 仍需重新看图确认（旧 session 全部失效）
 5. 若 `requirements-interview.txt` 中记录了人工审计开启，恢复到 Step 4 时还必须把最近可用的 runtime prompt、最终 PNG 和 `review/roundX` 存档一并纳入断点材料；如果最近一轮 `review` 后还没有用户明确“通过人工图审”的记录，必须先恢复到这个强制 `[WAIT_USER]` 卡口，再决定是放行还是走 `PagePatchAgent-N`
 
 **禁止**：依赖旧 session、跳过侦查、串行逐页处理、恢复时新建 RUN_ID（除非用户要求全新开始）。

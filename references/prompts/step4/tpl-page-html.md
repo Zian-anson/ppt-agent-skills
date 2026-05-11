@@ -24,9 +24,11 @@
 | 项目 | 路径/值 |
 |------|--------|
 | 页码 | {{PAGE_NUM}} / {{TOTAL_PAGES}} |
+| 渲染模式 | {{RENDER_MODE}} |
 | 策划稿 | `{{PLANNING_OUTPUT}}` |
 | 风格规范 | `{{STYLE_PATH}}` |
 | 输出 HTML | `{{SLIDE_OUTPUT}}` |
+| 输出 SVG | `{{SVG_OUTPUT}}`（仅在 RENDER_MODE=svg 时使用） |
 | 图片清单快照 | `{{IMAGE_INVENTORY_PATH}}` |
 | 资源正文快照 | `{{HTML_RESOLVE_PATH}}` |
 | Runtime HTML 备份 | `{{HTML_RUNTIME_COPY_PATH}}` |
@@ -79,13 +81,24 @@
 12. 将完整 HTML 写入 `{{SLIDE_OUTPUT}}`，并同步备份到 `{{HTML_RUNTIME_COPY_PATH}}`
     > **🔴 绝对红线警告 🔴**
     > `{{SLIDE_OUTPUT}}` 必须是 100% 纯净的 HTML 代码！
-    > 绝对禁止将上面的“执行摘要”（第 5 步）、“自检过程”（第 8 步）、“规划意图说明”、或任何与实际页面渲染无关的 Prompt 指令/思考过程写进 HTML 文档内部（包括 `<body>`、`<div>`、`<!--注释-->`）！
+    > 绝对禁止将上面的"执行摘要"（第 5 步）、"自检过程"（第 10 步）、"规划意图说明"、或任何与实际页面渲染无关的 Prompt 指令/思考过程写进 HTML 文档内部（包括 `<body>`、`<div>`、`<!--注释-->`）！
     > 你只能将这些思考输出在对话界面或作为单独的日志，写入文件的 HTML 必须绝对干净，仅包含符合 Planning 骨架的设计元素。
     ```bash
     python3 {{SKILL_DIR}}/scripts/subagent_logger.py run --log {{SUBAGENT_LOG_PATH}} --label html-runtime-copy -- \
       cp {{SLIDE_OUTPUT}} {{HTML_RUNTIME_COPY_PATH}}
     ```
-13. 完成信号：输出 `--- STAGE 2 COMPLETE: {{SLIDE_OUTPUT}} ---`，然后按外层 orchestrator 协议继续下一阶段
+13. **[RENDER_MODE=svg] 生成 SVG 版本**（仅当 `{{RENDER_MODE}}` 值为 `svg` 时才执行此步）。按照 `{{SKILL_DIR}}/references/playbooks/step4/svg-output-guide.md` 的规范，基于同一份 planning JSON 和 style.json 生成等价的 SVG 文件：
+    - 用 SVG 元素（`<rect>`、`<text>`、`<circle>`、`<g>`）替代 HTML/CSS
+    - 颜色、渐变色、字体从 style.json 取，直接填入 SVG 属性
+    - 每行文字用独立 `<text>`，不用 `<tspan>`
+    - 语义分组加 `<g id="...">`（如 `<g id="p{{PAGE_NUM}}-title">`）
+    - 装饰元素放在 `<g id="background">` 或 `<g id="decorations">` 分组中
+    - 将 SVG 写入 `{{SVG_OUTPUT}}`
+    ```bash
+    python3 {{SKILL_DIR}}/scripts/subagent_logger.py run --log {{SUBAGENT_LOG_PATH}} --label svg-output -- \
+      cp {{SVG_OUTPUT}} $(dirname {{SVG_OUTPUT}})/runtime/slide-{{PAGE_NUM}}.svg
+    ```
+14. 完成信号：输出 `--- STAGE 2 COMPLETE: {{SLIDE_OUTPUT}} ---`，然后按外层 orchestrator 协议继续下一阶段
 
 ---
 

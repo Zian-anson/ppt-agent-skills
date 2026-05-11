@@ -263,10 +263,15 @@ class Checker:
         self.must_dir(png_dir)
         slides = sorted(slides_dir.glob("slide-*.html"), key=natural_sort_key)
         pngs = sorted(png_dir.glob("slide-*.png"), key=natural_sort_key)
+        svgs = sorted(slides_dir.glob("slide-*.svg"), key=natural_sort_key)
         if len(slides) != self.pages:
             self.fail(f"slide count={len(slides)} != planning pages={self.pages}")
         if len(pngs) != self.pages:
             self.fail(f"png count={len(pngs)} != planning pages={self.pages}")
+        if svgs and len(svgs) != self.pages:
+            self.fail(f"svg count={len(svgs)} != planning pages={self.pages}")
+        if svgs:
+            self.echo(f"SVG files found: {len(svgs)} (RENDER_MODE=svg detected)")
         self.echo(f"[OK] step 4 (pages={self.pages})")
 
     def ensure_pages(self) -> int:

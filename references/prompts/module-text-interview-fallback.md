@@ -32,6 +32,7 @@
 **D. 架构控制**
 - 模型：【A. 默认(继承主代理)】 【B. 指定更强/更快的模型:___】
 - 思考深度/推理等级：【A. 默认(中等)】 【B. 低(快速逻辑)】 【C. 高(烧脑深度思考)】
+- 渲染模式：【A. html（图片式PPTX，兼容性好）】 【B. svg（原生可编辑PPTX，每个元素可点选编辑）】
 
 **E. 人工审计与断点**
 - 是否参与中间审计：【A. 不参与，自动跑完全程】 【B. 只看关键节点(如大纲/风格/最终图审)】 【C. 细颗粒度断点(可在单页 planning/html/review 介入)】
@@ -53,6 +54,7 @@ imagery_strategy -> imagery
 material_strategy -> material_strategy
 subagent_model_strategy -> subagent_model_strategy
 subagent_thinking_effort -> subagent_thinking_effort
+render_mode -> render_mode
 manual_audit_mode -> manual_audit_mode
 manual_audit_scope -> manual_audit_scope
 manual_audit_assets -> manual_audit_assets
@@ -68,6 +70,7 @@ language_mode: 中文
 imagery_strategy: decorate
 subagent_model_strategy: 继承主代理
 subagent_thinking_effort: 中等
+render_mode: html
 manual_audit_mode: off
 manual_audit_scope: final_review_only
 manual_audit_assets: summary_only

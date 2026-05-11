@@ -1,0 +1,20 @@
+# PPT Agent v5 — Python 依赖
+# 使用 Python 3.14（或 3.10+）
+# 安装: pip install -r requirements.txt
+
+# SVG → 原生 PPTX 渲染（ppt-master svg_to_pptx）
+python-pptx>=1.0.0
+
+# SVG 后处理（svg_finalize 图片处理）
+Pillow>=10.0.0
+
+# SVG → PNG fallback（Office 兼容模式，可选）
+# cairosvg>=2.7.0
+
+# TTS 配音（可选）
+# edge-tts>=7.2.8
+
+# 源文档转换（可选，P2A 阶段）
+# PyMuPDF>=1.23.0
+# mammoth>=1.6.0
+# markdownify>=0.11.6

@@ -31,7 +31,7 @@
    python3 {{SKILL_DIR}}/scripts/subagent_logger.py note --log {{SUBAGENT_LOG_PATH}} --label {{SUBAGENT_NAME}} --message "阶段 2：HTML -> {{HTML_PROMPT_PATH}}"
    ```
 2. **读取** `{{HTML_PROMPT_PATH}}`
-3. 按文件中的指令完成全部工作，产出 `{{SLIDE_OUTPUT}}`
+3. 按文件中的指令完成全部工作，产出 `{{SLIDE_OUTPUT}}`（以及可选 `{{SVG_OUTPUT}}`，由 RENDER_MODE 决定）
 4. 完成后在对话中输出：`--- STAGE 2 COMPLETE: {{SLIDE_OUTPUT}} ---`
 5. **立即进入阶段 3**（不等待外部指令）
 
@@ -73,6 +73,7 @@
 FINALIZE:
 - planning: {{PLANNING_OUTPUT}}
 - html: {{SLIDE_OUTPUT}}
+- svg: {{SVG_OUTPUT}}
 - png: {{PNG_OUTPUT}}
 - 审查轮数: N (最少 2，无上限)
 - P0 状态: 全部通过
